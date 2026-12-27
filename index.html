@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Генератор VPN-подписки</title>
+<style>
+  :root{
+    --bg:#0f172a; --card:#1e293b; --fg:#e2e8f0; --muted:#94a3b8;
+    --accent:#3b82f6; --accent-h:#2563eb; --border:#334155; --ok:#22c55e; --err:#ef4444;
+    --input-bg:#0f172a; --btn2:#334155; --btn2-h:#475569;
+    --chip-bg:#334155; --chip-fg:#cbd5e1;
+    --chip-ok-bg:#166534; --chip-ok-fg:#86efac;
+    --chip-warn-bg:#78350f; --chip-warn-fg:#fcd34d;
+    --res-bg:#0f172a;
+    --shadow:0 6px 24px rgba(0,0,0,.35);
+  }
+  [data-theme="light"]{
+    --bg:#f5f7fa; --card:#ffffff; --fg:#2c3e50; --muted:#64748b;
+    --accent:#3498db; --accent-h:#2980b9; --border:#e2e8f0; --ok:#16a34a; --err:#e74c3c;
+    --input-bg:#ffffff; --btn2:#eef2f7; --btn2-h:#e2e8f0;
+    --chip-bg:#eef2f7; --chip-fg:#334155;
+    --chip-ok-bg:#dcfce7; --chip-ok-fg:#166534;
+    --chip-warn-bg:#fef3c7; --chip-warn-fg:#92400e;
+    --res-bg:#f8fafc;
+    --shadow:0 6px 24px rgba(15,23,42,.08);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:16px;min-height:100vh;display:flex;justify-content:center;align-items:center;
+       background:var(--bg);color:var(--fg);font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;
+       transition:background .2s,color .2s}
+  .container{background:var(--card);border-radius:14px;box-shadow:var(--shadow);
+       padding:24px;width:100%;max-width:540px}
+  .header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
+  .header h1{font-size:21px;margin:0;flex:1}
+  .theme-btn{width:auto;padding:6px 10px;font-size:16px;background:var(--btn2);color:var(--fg);
+       border:1px solid var(--border);border-radius:8px;cursor:pointer;flex:0 0 auto;line-height:1;
+       min-width:36px;font-weight:400}
+  .theme-btn:hover{background:var(--btn2-h)}
+  .sub{text-align:center;color:var(--muted);font-size:13px;margin:0 0 22px}
+  .form-group{margin-bottom:18px}
+  label{display:block;margin-bottom:8px;font-weight:600;font-size:14px}
+  .hint{color:var(--muted);font-weight:400;font-size:12px}
+  input[type=text], select{width:100%;padding:12px;border:1px solid var(--border);border-radius:9px;
+       font-size:15px;background:var(--input-bg);color:inherit;font-family:inherit}
+  input[type=text]:focus, select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(59,130,246,.18)}
+  input.invalid{border-color:var(--err);box-shadow:0 0 0 3px rgba(239,68,68,.15)}
+  button{background:var(--accent);color:#fff;border:none;padding:13px 20px;border-radius:9px;cursor:pointer;
+       font-size:15px;font-weight:600;width:100%;font-family:inherit;transition:background .18s}
+  button:hover{background:var(--accent-h)}
+  button.secondary{background:var(--btn2);color:var(--fg)}
+  button.secondary:hover{background:var(--btn2-h)}
+  #result{margin-top:20px;padding:16px;border-radius:11px;background:var(--res-bg);border:1px solid var(--border);display:none}
+  #result.show{display:block}
+  textarea{width:100%;padding:11px;border:1px solid var(--border);border-radius:9px;font-size:13px;
+       font-family:ui-monospace,Menlo,Consolas,monospace;resize:vertical;min-height:76px;word-break:break-all;
+       background:var(--input-bg);color:inherit;line-height:1.5}
+  .row{display:flex;gap:8px;margin-top:10px}
+  .row button{width:auto;flex:1;padding:11px 12px;font-size:14px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+  .chip{background:var(--chip-bg);color:var(--chip-fg);border-radius:999px;padding:4px 11px;font-size:12px;white-space:nowrap}
+  .chip.ok{background:var(--chip-ok-bg);color:var(--chip-ok-fg)}
+  .chip.warn{background:var(--chip-warn-bg);color:var(--chip-warn-fg)}
+  .error{color:var(--err);margin-top:10px;font-size:14px}
+  details{margin-top:6px;border-top:1px dashed var(--border);padding-top:12px}
+  summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--muted)}
+  .check{display:flex;align-items:flex-start;gap:9px;font-weight:400;font-size:13px;margin-top:12px}
+  .check input{width:auto;margin:2px 0 0;flex:0 0 auto}
+  .check span{color:var(--fg)}
+  .note{font-size:12px;color:var(--muted);margin-top:7px;line-height:1.45}
+  .status{font-size:12px;color:var(--ok);margin-top:8px;min-height:15px}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>Генератор VPN-подписки</h1>
+    <button id="themeToggle" class="theme-btn" type="button" title="Сменить тему">☀️</button>
+  </div>
+  <p class="sub">Ссылка на прокси-подписку с вашим HWID — поддерживаются https, happ://crypt и incy://crypt1</p>
+  <form id="subscriptionForm">
+    <div class="form-group">
+      <label for="subscriptionUrl">Ссылка на подписку: (https, happ://crypt, incy://crypt1)</label>
+      <input type="text" id="subscriptionUrl" placeholder="https://s.waicore.com/... или incy://crypt1/..." autocomplete="off" spellcheck="false" required>
+      <label class="check"><input type="checkbox" id="incySub"><span>incy подписка <b>(client=incy)</b></span></label>
+      <div class="note">Клиент INCY: в запрос добавляется <b>client=incy</b> — панель видит отпечаток приложения (UA INCY/3.6.5, X-Client, X-App-Version) и HWID в формате UUID. Для ссылок <b>incy://</b> ставится автоматически.</div>
+    </div>
+    <div class="form-group">
+      <label for="hwid">HWID <span class="hint">— необязательно</span></label>
+      <input type="text" id="hwid" placeholder="4e1fff59b1adc995" autocomplete="off" spellcheck="false">
+      <div class="note" id="hwidNote">Можно ввести любое значение — проверок нет, оно уйдёт в запрос как есть. Если оставить пустым — применится стандартный HWID прокси.</div>
+    </div>
+    <details>
+      <summary>Дополнительно</summary>
+      <div class="form-group" style="margin-top:14px;margin-bottom:6px">
+        <label for="mirrorSelect">Зеркало <span class="hint">— выбирается автоматически</span></label>
+        <select id="mirrorSelect">
+          <option value="auto">Авто (случайно)</option>
+          <option value="0">hwid.ct.ws</option>
+          <option value="1">xfcxf.alwaysdata.net</option>
+          <option value="2">hwid.site.je</option>
+        </select>
+      </div>
+      <label class="check"><input type="checkbox" id="comOn"><span>Комментарии в подписке <b>(&amp;com=1)</b></span></label>
+      <label class="check"><input type="checkbox" id="gpStyle"><span>GreenPass: отправлять HWID в заголовке <b>X-HWID</b></span></label>
+      <label class="check"><input type="checkbox" id="strictEnc"><span>Строгое кодирование (<b>%2F</b> вместо <b>/</b>) — если клиент режет «читаемую» ссылку</span></label>
+      <label class="check"><input type="checkbox" id="jsonOff"><span>Не парсить json <b>(&amp;json=off)</b></span></label>
+    </details>
+    <button type="submit" style="margin-top:18px">Получить ссылку</button>
+    <div id="error" class="error"></div>
+  </form>
+  <div id="result">
+    <p style="margin:0 0 8px;font-size:14px;font-weight:600">Ваша ссылка для получения прокси:</p>
+    <textarea id="proxyLinkInput" readonly spellcheck="false"></textarea>
+    <div class="row">
+      <button id="copyButton" type="button">Копировать</button>
+      <button id="openButton" type="button" class="secondary">Открыть</button>
+      <button id="rerollButton" type="button" class="secondary" title="Сменить зеркало">↻</button>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div class="status" id="status"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var MIRRORS = [
+    { name: 'hwid.ct.ws', url: 'https://hwid.ct.ws/u.php' },
+    { name: 'xfcxf.alwaysdata.net', url: 'https://xfcxf.alwaysdata.net/u.php' },
+    { name: 'hwid.site.je', url: 'https://hwid.site.je/u.php' }
+  ];
+
+  var STORE = 'subgen.v1';
+  var THEME_STORE = 'subgen.theme';
+  function $(id) { return document.getElementById(id); }
+
+  /* ---------- тема ---------- */
+
+  function applyTheme(theme) {
+    if (theme === 'light') {
+      document.documentElement.setAttribute('data-theme', 'light');
+    } else {
+      document.documentElement.removeAttribute('data-theme');
+    }
+    var btn = $('themeToggle');
+    if (btn) btn.textContent = theme === 'light' ? '🌙' : '☀️';
+    try { localStorage.setItem(THEME_STORE, theme); } catch (e) {}
+  }
+
+  var savedTheme = 'dark';
+  try { savedTheme = localStorage.getItem(THEME_STORE) || 'dark'; } catch (e) {}
+  applyTheme(savedTheme);
+
+  $('themeToggle').addEventListener('click', function () {
+    var isLight = document.documentElement.getAttribute('data-theme') === 'light';
+    applyTheme(isLight ? 'dark' : 'light');
+  });
+
+  /* ---------- HWID ---------- */
+
+  function hwidState(raw) {
+    var v = String(raw == null ? '' : raw).trim();
+    return { value: v };
+  }
+
+  /* ---------- кодирование ссылки ---------- */
+
+  var KEEP = /[A-Za-z0-9\-._~:\/?=@!$'()*,]/;
+
+  function encodeReadable(s) {
+    var out = '';
+    Array.from(String(s)).forEach(function (ch) {
+      if (KEEP.test(ch)) { out += ch; return; }
+      var bytes = new TextEncoder().encode(ch);
+      for (var i = 0; i < bytes.length; i++) {
+        out += '%' + bytes[i].toString(16).toUpperCase().padStart(2, '0');
+      }
+    });
+    return out;
+  }
+
+  var lastMirrorIdx = -1;
+
+  function pickMirror(excludeIdx) {
+    var sel = mirrorSelect.value;
+    var idx;
+    if (sel === 'auto') {
+      if (excludeIdx === undefined || MIRRORS.length < 2) {
+        idx = Math.floor(Math.random() * MIRRORS.length);
+      } else {
+        do {
+          idx = Math.floor(Math.random() * MIRRORS.length);
+        } while (idx === excludeIdx);
+      }
+    } else {
+      idx = parseInt(sel, 10);
+      if (isNaN(idx) || idx < 0 || idx >= MIRRORS.length) idx = 0;
+    }
+    lastMirrorIdx = idx;
+    return idx;
+  }
+
+  function buildLink(base, target, hwid, gp, strict, incy, jsonOff, comOn) {
+    var q = 'url=' + (strict ? encodeURIComponent(target) : encodeReadable(target));
+    if (incy) q += '&client=incy';
+    if (hwid) {
+      q += '&hwid=' + encodeURIComponent(hwid);
+      if (gp && !incy) q += '&hwid_style=greenpass';
+    }
+    if (jsonOff) q += '&json=off';
+    if (comOn) q += '&com=1';
+    return base + '?' + q;
+  }
+
+  /* ---------- интерфейс ---------- */
+
+  var form = $('subscriptionForm'), urlIn = $('subscriptionUrl'), hwidIn = $('hwid'),
+      gpIn = $('gpStyle'), strictIn = $('strictEnc'), jsonOffIn = $('jsonOff'),
+      comIn = $('comOn'), mirrorSelect = $('mirrorSelect'),
+      errBox = $('error'),
+      result = $('result'), out = $('proxyLinkInput'), chips = $('chips'), status = $('status'),
+      incyIn = $('incySub'), hwidNote = $('hwidNote');
+
+  try {
+    var saved = JSON.parse(localStorage.getItem(STORE) || '{}');
+    if (saved.url) urlIn.value = saved.url;
+    if (saved.hwid) hwidIn.value = saved.hwid;
+    gpIn.checked = !!saved.gp;
+    strictIn.checked = !!saved.strict;
+    incyIn.checked = !!saved.incy;
+    jsonOffIn.checked = !!saved.jsonOff;
+    comIn.checked = !!saved.com;
+    if (saved.mirror !== undefined) mirrorSelect.value = String(saved.mirror);
+  } catch (e) {}
+  syncIncy();
+
+  function save() {
+    try {
+      localStorage.setItem(STORE, JSON.stringify({
+        url: urlIn.value.trim(), hwid: hwidIn.value.trim(),
+        gp: gpIn.checked, strict: strictIn.checked, incy: incyIn.checked,
+        jsonOff: jsonOffIn.checked, com: comIn.checked,
+        mirror: mirrorSelect.value
+      }));
+    } catch (e) {}
+  }
+
+  function setStatus(msg) { status.textContent = msg || ''; }
+
+  function chip(text, cls) {
+    var el = document.createElement('span');
+    el.className = 'chip' + (cls ? ' ' + cls : '');
+    el.textContent = text;
+    return el;
+  }
+
+  function generate(fromReroll) {
+    errBox.textContent = '';
+    setStatus('');
+
+    var target = urlIn.value.trim().replace(/\s+/g, '');
+    var incy = incyIn.checked;
+
+    if (incy && /^[A-Za-z0-9_-]{40,}$/.test(target)) target = 'incy://crypt1/' + target;
+    if (/^incy:\/\//i.test(target) && !incy) { incy = true; incyIn.checked = true; syncIncy(); }
+
+    var st = hwidState(hwidIn.value);
+
+    urlIn.classList.toggle('invalid', false);
+
+    if (!target) { errBox.textContent = 'Пожалуйста, введите ссылку на подписку.'; return; }
+    if (!/^(https?:\/\/|happ:\/\/crypt|incy:\/\/crypt)/i.test(target)) {
+      urlIn.classList.add('invalid');
+      errBox.textContent = 'Ссылка должна начинаться с http://, https://, happ://crypt или incy://crypt';
+      return;
+    }
+
+    result.classList.remove('show');
+    out.value = '';
+    chips.innerHTML = '';
+
+    var mirrorIdx = pickMirror(fromReroll ? lastMirrorIdx : undefined);
+    var mirror = MIRRORS[mirrorIdx];
+    var link = buildLink(mirror.url, target, st.value, gpIn.checked, strictIn.checked, incy, jsonOffIn.checked, comIn.checked);
+    save();
+
+    out.value = link;
+    chips.innerHTML = '';
+    chips.appendChild(chip('Зеркало: ' + mirror.name, 'ok'));
+    chips.appendChild(chip(st.value ? 'HWID: ' + st.value : 'HWID: стандартный прокси', st.value ? 'ok' : null));
+    chips.appendChild(chip(incy ? 'профиль: INCY (client=incy)' : 'профиль: Happ', incy ? 'ok' : null));
+    if (incy) chips.appendChild(chip('INCY ожидает UUID — отправляем как есть', 'warn'));
+    if (st.value && gpIn.checked && !incy) chips.appendChild(chip('заголовок X-HWID', 'ok'));
+    if (jsonOffIn.checked) chips.appendChild(chip('json=off (без парсинга)', 'ok'));
+    if (comIn.checked) chips.appendChild(chip('com=1 (комментарии)', 'ok'));
+    chips.appendChild(chip(strictIn.checked ? 'кодирование: строгое' : 'кодирование: читаемое'));
+    if (/^happ:\/\/crypt/i.test(target)) chips.appendChild(chip('crypt-ссылка: расшифруется на сервере', 'ok'));
+    if (/^incy:\/\/crypt/i.test(target)) chips.appendChild(chip('incy-ссылка: расшифруется на сервере', 'ok'));
+
+    result.classList.add('show');
+    out.focus();
+    out.select();
+  }
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    generate(false);
+  });
+
+  $('rerollButton').addEventListener('click', function () {
+    if (mirrorSelect.value === 'auto') {
+      generate(true);
+    } else {
+      var current = parseInt(mirrorSelect.value, 10);
+      if (isNaN(current)) current = -1;
+      var next = (current + 1) % MIRRORS.length;
+      mirrorSelect.value = String(next);
+      generate(false);
+    }
+  });
+
+  function syncIncy() {
+    var on = incyIn.checked;
+    gpIn.disabled = on;
+    hwidIn.placeholder = on ? 'D7E0268E-3C47-8A9F-609C-0D9F27E2640A' : '4e1fff59b1adc995';
+    if (hwidNote) {
+      hwidNote.innerHTML = on
+        ? 'Можно ввести любое значение — проверок нет. Для INCY панель обычно ждёт UUID (8-4-4-4-12), но уйдёт ровно то, что вы написали. Если оставить пустым — применится стандартный UUID прокси.'
+        : 'Можно ввести любое значение — проверок нет, оно уйдёт в запрос как есть. Если оставить пустым — применится стандартный HWID прокси.';
+    }
+  }
+
+  incyIn.addEventListener('change', syncIncy);
+
+  urlIn.addEventListener('input', function () {
+    var v = urlIn.value.trim().replace(/\s+/g, '');
+    if (/^incy:\/\//i.test(v) || /^[A-Za-z0-9_-]{40,}$/.test(v)) {
+      if (!incyIn.checked) { incyIn.checked = true; syncIncy(); }
+    }
+  });
+
+  function fallbackCopy(text) {
+    out.value = text;
+    out.focus();
+    out.select();
+    var done = false;
+    try { done = document.execCommand('copy'); } catch (e) { done = false; }
+    setStatus(done ? 'Скопировано в буфер обмена' : 'Скопируйте текст вручную (выделен)');
+  }
+
+  $('copyButton').addEventListener('click', function () {
+    var text = out.value;
+    if (!text) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        setStatus('Скопировано в буфер обмена');
+      }).catch(function () { fallbackCopy(text); });
+    } else {
+      fallbackCopy(text);
+    }
+  });
+
+  $('openButton').addEventListener('click', function () {
+    if (out.value) window.open(out.value, '_blank', 'noopener');
+  });
+})();
+</script>
+</body>
+</html>
